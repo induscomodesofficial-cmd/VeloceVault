@@ -83,32 +83,6 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
       }
     }
 
-      if (!active) return;
-      const used = new Set();
-      const built = DEFAULT_ANGLES.map((spec, idx) => {
-        const pool = [...angleResults[idx], ...fallbackResults];
-        const match = pool.find((item) => !used.has(item.url));
-        if (match) {
-          used.add(match.url);
-          return {
-            angle: spec.angle,
-            label: spec.label,
-            available: true,
-            url: match.url,
-            fullUrl: match.fullUrl,
-            sourceUrl: match.sourceUrl,
-            attribution: match.attribution,
-          };
-        }
-        return {
-          angle: spec.angle,
-          label: spec.label,
-          available: false,
-          url: null,
-          attribution: 'No public Wikimedia Commons photograph found for this view.',
-        };
-      });
-
       setLiveGallery(built);
       setFetching(false);
     }
