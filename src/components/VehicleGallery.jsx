@@ -3,60 +3,15 @@ import { Camera, ExternalLink, Maximize2, X, Info } from 'lucide-react';
 import { CarImage } from './CarImage';
 
 const DEFAULT_ANGLES = [
-  { angle: 'front', label: 'Front / Exterior', keywords: '' },
-  { angle: 'rear', label: 'Rear Three-Quarter', keywords: 'rear' },
-  { angle: 'side', label: 'Side Profile', keywords: 'side' },
-  { angle: 'interior', label: 'Interior Cabin', keywords: 'interior' },
-  { angle: 'dashboard', label: 'Dashboard & Cockpit', keywords: 'cockpit' },
-  { angle: 'engine_bay', label: 'Engine Bay', keywords: 'engine' },
+  { angle: 'front', label: 'Front / Exterior' },
+  { angle: 'rear', label: 'Rear Three-Quarter' },
+  { angle: 'side', label: 'Side Profile' },
+  { angle: 'interior', label: 'Interior Cabin' },
+  { angle: 'dashboard', label: 'Dashboard & Cockpit' },
+  { angle: 'engine_bay', label: 'Engine Bay' },
 ];
 
-function cleanName(name) {
-  return String(name || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-}
-
-async function fetchLiveWikimediaAngle(query) {
-  try {
-    const params = new URLSearchParams({
-      action: 'query',
-      format: 'json',
-      origin: '*',
-      generator: 'search',
-      gsrsearch: `${query} filetype:bitmap`,
-      gsrnamespace: '6',
-      gsrlimit: '5',
-      prop: 'imageinfo',
-      iiprop: 'url|extmetadata|mime',
-      iiurlwidth: '960',
-    });
-    const apiUrl = 'https://commons.' + 'wikimedia.org/w/api.php?' + params.toString();
-const res = await fetch(apiUrl);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const pages = Object.values(data?.query?.pages || {});
-    return pages
-      .map((p) => {
-        const info = p?.imageinfo?.[0];
-        if (!info || !String(info.mime || '').startsWith('image/') || String(info.mime).includes('svg')) {
-          return null;
-        }
-        const rawAuthor = info.extmetadata?.Artist?.value || 'Wikimedia Commons';
-        const author = rawAuthor.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-        const license = info.extmetadata?.LicenseShortName?.value || 'Public License';
-        return {
-          url: info.thumburl || info.url,
-          fullUrl: info.thumburl || info.url,
-          sourceUrl: info.descriptionurl,
-          attribution: `${author} (${license}) via Wikimedia Commons`,
-        };
-      })
-      .filter(Boolean);
-  } catch {
-    return [];
-  }
-}
-
-export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
+export function VehicleGallery({ vehicleName, gallery = [] }) {
   const [liveGallery, setLiveGallery] = useState([]);
   const [fetching, setFetching] = useState(false);
 
@@ -70,7 +25,7 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
       return;
     }
 
-        async function loadImages() {
+    async function loadImages() {
       setFetching(true);
       try {
         const res = await fetch('/api/car-image?name=' + encodeURIComponent(vehicleName));
@@ -81,10 +36,6 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
       } finally {
         if (active) setFetching(false);
       }
-    }
-
-      setLiveGallery(built);
-      setFetching(false);
     }
 
     loadImages();
@@ -103,7 +54,7 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
           url: null,
           attribution: fetching
             ? 'Loading verified photographs from Wikimedia Commons...'
-            : 'Searching Wikimedia Commons...',
+            : 'No verified public photograph available for this view.',
         }));
 
   const [selectedIndex, setSelectedIndex] = useState(0);
