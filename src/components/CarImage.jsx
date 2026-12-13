@@ -20,25 +20,6 @@ async function fetchWikimediaFallback(carName) {
   }
 }
 
-  const apiUrl = 'https://commons.' + 'wikimedia.org/w/api.php?' + params.toString();
-const res = await fetch(apiUrl);
-    if (!res.ok) return null;
-
-    const data = await res.json();
-    const pages = Object.values(data?.query?.pages || {});
-    const match = pages.find((p) => {
-      const mime = String(p?.imageinfo?.[0]?.mime || '');
-      return mime.startsWith('image/') && !mime.includes('svg');
-    });
-
-    const url = match?.imageinfo?.[0]?.thumburl || match?.imageinfo?.[0]?.url || null;
-    imageCache.set(clean, url);
-    return url;
-  } catch {
-    return null;
-  }
-}
-
 export function CarImage({ src, alt, className = '', aspectClass = 'aspect-[16/10]' }) {
   const [currentSrc, setCurrentSrc] = useState(src);
   const [triedFallback, setTriedFallback] = useState(false);
