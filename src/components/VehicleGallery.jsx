@@ -1,35 +1,142 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Camera, ExternalLink, Maximize2, X, Info } from 'lucide-react';
 import { CarImage } from './CarImage';
 
 const DEFAULT_ANGLES = [
-  { angle: 'front', label: 'Front / Exterior' },
-  { angle: 'rear', label: 'Rear Three-Quarter' },
-  { angle: 'side', label: 'Side Profile' },
-  { angle: 'interior', label: 'Interior Cabin' },
-  { angle: 'dashboard', label: 'Dashboard & Cockpit' },
-  { angle: 'engine_bay', label: 'Engine Bay' },
+  { angle: 'front', label: 'Front / Exterior', keywords: '' },
+  { angle: 'rear', label: 'Rear Three-Quarter', keywords: 'rear' },
+  { angle: 'side', label: 'Side Profile', keywords: 'side' },
+  { angle: 'interior', label: 'Interior Cabin', keywords: 'interior' },
+  { angle: 'dashboard', label: 'Dashboard & Cockpit', keywords: 'cockpit' },
+  { angle: 'engine_bay', label: 'Engine Bay', keywords: 'engine' },
 ];
 
+function cleanName(name) {
+  return String(name || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+}
+
+async function fetchLiveWikimediaAngle(query) {
+  try {
+    const params = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      origin: '*',
+      generator: 'search',
+      gsrsearch: `${query} filetype:bitmap`,
+      gsrnamespace: '6',
+      gsrlimit: '5',
+      prop: 'imageinfo',
+      iiprop: 'url|extmetadata|mime',
+      iiurlwidth: '960',
+    });
+    const res = await fetch(`https://wikimedia.org{params.toString()}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const pages = Object.values(data?.query?.pages || {});
+    return pages
+      .map((p) => {
+        const info = p?.imageinfo?.[0];
+        if (!info || !String(info.mime || '').startsWith('image/') || String(info.mime).includes('svg')) {
+          return null;
+        }
+        const rawAuthor = info.extmetadata?.Artist?.value || 'Wikimedia Commons';
+        const author = rawAuthor.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+        const license = info.extmetadata?.LicenseShortName?.value || 'Public License';
+        return {
+          url: info.thumburl || info.url,
+          fullUrl: info.thumburl || info.url,
+          sourceUrl: info.descriptionurl,
+          attribution: `${author} (${license}) via Wikimedia Commons`,
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
-  const slots =
-    gallery.length > 0
-      ? gallery
-      : DEFAULT_ANGLES.map((slot, idx) => ({
+  const [liveGallery, setLiveGallery] = useState([]);
+  const [fetching, setFetching] = useState(false);
+
+  const hasValidProvidedGallery =
+    gallery.length > 0 && gallery.some((g) => g.available && g.url);
+
+  useEffect(() => {
+    let active = true;
+    if (hasValidProvidedGallery || !vehicleName) {
+      setLiveGallery([]);
+      return;
+    }
+
+    async function loadImages() {
+      setFetching(true);
+      const baseQuery = cleanName(vehicleName);
+      const [angleResults, fallbackResults] = await Promise.all([
+        Promise.all(
+          DEFAULT_ANGLES.map((a) =>
+            fetchLiveWikimediaAngle(a.keywords ? `${baseQuery} ${a.keywords}` : baseQuery)
+          )
+        ),
+        fetchLiveWikimediaAngle(baseQuery),
+      ]);
+
+      if (!active) return;
+      const used = new Set();
+      const built = DEFAULT_ANGLES.map((spec, idx) => {
+        const pool = [...angleResults[idx], ...fallbackResults];
+        const match = pool.find((item) => !used.has(item.url));
+        if (match) {
+          used.add(match.url);
+          return {
+            angle: spec.angle,
+            label: spec.label,
+            available: true,
+            url: match.url,
+            fullUrl: match.fullUrl,
+            sourceUrl: match.sourceUrl,
+            attribution: match.attribution,
+          };
+        }
+        return {
+          angle: spec.angle,
+          label: spec.label,
+          available: false,
+          url: null,
+          attribution: 'No public Wikimedia Commons photograph found for this view.',
+        };
+      });
+
+      setLiveGallery(built);
+      setFetching(false);
+    }
+
+    loadImages();
+    return () => {
+      active = false;
+    };
+  }, [vehicleName, hasValidProvidedGallery]);
+
+  const slots = hasValidProvidedGallery
+    ? gallery
+    : liveGallery.length > 0
+      ? liveGallery
+      : DEFAULT_ANGLES.map((slot) => ({
           ...slot,
-          available: idx === 0 && Boolean(heroImageUrl),
-          url: idx === 0 ? heroImageUrl : null,
-          attribution:
-            idx === 0 && heroImageUrl
-              ? 'Public archival exterior photograph via Wikimedia Commons'
-              : 'Run Live AI Dossier Search to query all 6 public Wikimedia Commons angles.',
+          available: false,
+          url: null,
+          attribution: fetching
+            ? 'Loading verified photographs from Wikimedia Commons...'
+            : 'Searching Wikimedia Commons...',
         }));
 
-  const [selectedIndex, setSelectedIndex] = useState(() => {
-    const firstAvailable = slots.findIndex((s) => s.available);
-    return firstAvailable >= 0 ? firstAvailable : 0;
-  });
+  const [selectedIndex, setSelectedIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+
+  useEffect(() => {
+    const firstAvailable = slots.findIndex((s) => s.available);
+    if (firstAvailable >= 0) setSelectedIndex(firstAvailable);
+  }, [liveGallery.length, gallery.length]);
 
   const active = slots[selectedIndex] || slots[0];
 
@@ -118,7 +225,7 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
                   />
                 ) : (
                   <div className="h-full w-full flex items-center justify-center text-[10px] text-zinc-500 px-1 text-center">
-                    No Image
+                    {fetching ? '...' : 'No Image'}
                   </div>
                 )}
               </div>
