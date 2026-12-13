@@ -155,4 +155,4 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
       )}
     </section>
   );
-}s
+}
