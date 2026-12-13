@@ -11,58 +11,63 @@ const DEFAULT_ANGLES = [
   { angle: 'engine_bay', label: 'Engine Bay' },
 ];
 
-export function VehicleGallery({ vehicleName, gallery = [] }) {
+export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
   const [liveGallery, setLiveGallery] = useState([]);
   const [fetching, setFetching] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
 
-  const hasValidProvidedGallery =
-    gallery.length > 0 && gallery.some((g) => g.available && g.url);
+  const hasValidGallery =
+    Array.isArray(gallery) && gallery.length > 0 && gallery.some((g) => g.available && g.url);
 
   useEffect(() => {
-    let active = true;
-    if (hasValidProvidedGallery || !vehicleName) {
+    let isMounted = true;
+
+    if (hasValidGallery || !vehicleName) {
       setLiveGallery([]);
       return;
     }
 
-    async function loadImages() {
-      setFetching(true);
-      try {
-        const res = await fetch('/api/car-image?name=' + encodeURIComponent(vehicleName));
-        const data = res.ok ? await res.json() : { gallery: [] };
-        if (active) setLiveGallery(data.gallery || []);
-      } catch {
-        if (active) setLiveGallery([]);
-      } finally {
-        if (active) setFetching(false);
-      }
-    }
+    setFetching(true);
+    fetch('/api/car-image?name=' + encodeURIComponent(vehicleName))
+      .then((res) => (res.ok ? res.json() : { gallery: [] }))
+      .then((data) => {
+        if (isMounted) {
+          setLiveGallery(Array.isArray(data.gallery) ? data.gallery : []);
+        }
+      })
+      .catch(() => {
+        if (isMounted) setLiveGallery([]);
+      })
+      .finally(() => {
+        if (isMounted) setFetching(false);
+      });
 
-    loadImages();
     return () => {
-      active = false;
+      isMounted = false;
     };
-  }, [vehicleName, hasValidProvidedGallery]);
+  }, [vehicleName, hasValidGallery]);
 
-  const slots = hasValidProvidedGallery
+  const slots = hasValidGallery
     ? gallery
     : liveGallery.length > 0
       ? liveGallery
-      : DEFAULT_ANGLES.map((slot) => ({
+      : DEFAULT_ANGLES.map((slot, idx) => ({
           ...slot,
-          available: false,
-          url: null,
+          available: !fetching && idx === 0 && Boolean(heroImageUrl),
+          url: idx === 0 ? heroImageUrl : null,
           attribution: fetching
             ? 'Loading verified photographs from Wikimedia Commons...'
-            : 'No verified public photograph available for this view.',
+            : idx === 0 && heroImageUrl
+              ? 'Public archival exterior photograph via Wikimedia Commons'
+              : 'No verified public photograph available for this view.',
         }));
-
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     const firstAvailable = slots.findIndex((s) => s.available);
-    if (firstAvailable >= 0) setSelectedIndex(firstAvailable);
+    if (firstAvailable >= 0) {
+      setSelectedIndex(firstAvailable);
+    }
   }, [liveGallery.length, gallery.length]);
 
   const active = slots[selectedIndex] || slots[0];
