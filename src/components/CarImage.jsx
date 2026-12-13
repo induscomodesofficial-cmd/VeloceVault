@@ -27,7 +27,8 @@ async function fetchWikimediaFallback(carName) {
       iiurlwidth: '800',
     });
 
-    const res = await fetch(`https://wikimedia.org{params.toString()}`);
+  const apiUrl = 'https://commons.' + 'wikimedia.org/w/api.php?' + params.toString();
+const res = await fetch(apiUrl);
     if (!res.ok) return null;
 
     const data = await res.json();
