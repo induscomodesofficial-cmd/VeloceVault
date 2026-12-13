@@ -4,28 +4,21 @@ import { Car } from 'lucide-react';
 const imageCache = new Map();
 
 async function fetchWikimediaFallback(carName) {
-  const clean = String(carName || '')
-    .split('—')[0]
-    .replace(/\([^)]*\)/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
+  const clean = String(carName || '').split('—')[0].trim();
   if (!clean) return null;
   if (imageCache.has(clean)) return imageCache.get(clean);
 
   try {
-    const params = new URLSearchParams({
-      action: 'query',
-      format: 'json',
-      origin: '*',
-      generator: 'search',
-      gsrsearch: `${clean} filetype:bitmap`,
-      gsrnamespace: '6',
-      gsrlimit: '4',
-      prop: 'imageinfo',
-      iiprop: 'url|mime',
-      iiurlwidth: '800',
-    });
+    const res = await fetch('/api/car-image?name=' + encodeURIComponent(clean));
+    if (!res.ok) return null;
+    const data = await res.json();
+    const url = data.heroImageUrl || null;
+    imageCache.set(clean, url);
+    return url;
+  } catch {
+    return null;
+  }
+}
 
   const apiUrl = 'https://commons.' + 'wikimedia.org/w/api.php?' + params.toString();
 const res = await fetch(apiUrl);
