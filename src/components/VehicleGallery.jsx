@@ -70,17 +70,18 @@ export function VehicleGallery({ vehicleName, gallery = [], heroImageUrl }) {
       return;
     }
 
-    async function loadImages() {
+        async function loadImages() {
       setFetching(true);
-      const baseQuery = cleanName(vehicleName);
-      const [angleResults, fallbackResults] = await Promise.all([
-        Promise.all(
-          DEFAULT_ANGLES.map((a) =>
-            fetchLiveWikimediaAngle(a.keywords ? `${baseQuery} ${a.keywords}` : baseQuery)
-          )
-        ),
-        fetchLiveWikimediaAngle(baseQuery),
-      ]);
+      try {
+        const res = await fetch('/api/car-image?name=' + encodeURIComponent(vehicleName));
+        const data = res.ok ? await res.json() : { gallery: [] };
+        if (active) setLiveGallery(data.gallery || []);
+      } catch {
+        if (active) setLiveGallery([]);
+      } finally {
+        if (active) setFetching(false);
+      }
+    }
 
       if (!active) return;
       const used = new Set();
