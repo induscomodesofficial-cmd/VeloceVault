@@ -29,7 +29,8 @@ async function fetchLiveWikimediaAngle(query) {
       iiprop: 'url|extmetadata|mime',
       iiurlwidth: '960',
     });
-    const res = await fetch(`https://wikimedia.org{params.toString()}`);
+    const apiUrl = 'https://commons.' + 'wikimedia.org/w/api.php?' + params.toString();
+const res = await fetch(apiUrl);
     if (!res.ok) return [];
     const data = await res.json();
     const pages = Object.values(data?.query?.pages || {});
