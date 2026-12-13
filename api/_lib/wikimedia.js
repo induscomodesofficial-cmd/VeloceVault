@@ -1,13 +1,13 @@
 const COMMONS_ENDPOINT = 'https://commons.wikimedia.org/w/api.php';
-const USER_AGENT = 'VeloceVault/2.0 (Automotive Encyclopedia; https://vercel.com)';
+const USER_AGENT = 'VeloceVaultBot/2.0 (https://github.com; contact@velocevault.app)';
 
 const ANGLE_SPECS = [
-  { angle: 'front', label: 'Front / Exterior', keywords: 'front exterior' },
+  { angle: 'front', label: 'Front / Exterior', keywords: '' },
   { angle: 'rear', label: 'Rear Three-Quarter', keywords: 'rear' },
-  { angle: 'side', label: 'Side Profile', keywords: 'side profile' },
+  { angle: 'side', label: 'Side Profile', keywords: 'side' },
   { angle: 'interior', label: 'Interior Cabin', keywords: 'interior' },
-  { angle: 'dashboard', label: 'Dashboard & Cockpit', keywords: 'dashboard cockpit steering wheel' },
-  { angle: 'engine_bay', label: 'Engine Bay', keywords: 'engine bay' },
+  { angle: 'dashboard', label: 'Dashboard & Cockpit', keywords: 'cockpit' },
+  { angle: 'engine_bay', label: 'Engine Bay', keywords: 'engine' },
 ];
 
 function stripHtml(html) {
@@ -17,21 +17,29 @@ function stripHtml(html) {
     .trim();
 }
 
+function cleanVehicleQuery(name) {
+  return String(name || '')
+    .replace(/\([^)]*\)/g, '') // brackets jaise (992) hata dein taake Wikimedia par zyada results milein
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 async function searchCommonsImage(searchQuery) {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 4500);
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   try {
     const params = new URLSearchParams({
       action: 'query',
       format: 'json',
+      origin: '*',
       generator: 'search',
       gsrsearch: `${searchQuery} filetype:bitmap`,
       gsrnamespace: '6',
-      gsrlimit: '4',
+      gsrlimit: '6',
       prop: 'imageinfo',
       iiprop: 'url|extmetadata|mime',
-      iiurlwidth: '1280',
+      iiurlwidth: '960', // Standard Wikimedia cached size (1280 aksar block hota hai)
     });
 
     const response = await fetch(`${COMMONS_ENDPOINT}?${params.toString()}`, {
@@ -60,7 +68,7 @@ async function searchCommonsImage(searchQuery) {
         return {
           title: page.title || '',
           url: info.thumburl || info.url,
-          fullUrl: info.url,
+          fullUrl: info.thumburl || info.url,
           sourceUrl: info.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title || '')}`,
           author: author.slice(0, 120),
           license: license.slice(0, 80),
@@ -77,12 +85,15 @@ async function searchCommonsImage(searchQuery) {
 export async function fetchVehicleGallery(vehicleName) {
   if (!vehicleName) return [];
 
+  const cleanName = cleanVehicleQuery(vehicleName);
+
   const results = await Promise.all(
-    ANGLE_SPECS.map((spec) => searchCommonsImage(`${vehicleName} ${spec.keywords}`))
+    ANGLE_SPECS.map((spec) =>
+      searchCommonsImage(spec.keywords ? `${cleanName} ${spec.keywords}` : cleanName)
+    )
   );
 
-  // Also run a general exterior fallback search if specific angles are sparse
-  const generalResults = await searchCommonsImage(`${vehicleName} car`);
+  const generalResults = await searchCommonsImage(cleanName);
   const usedUrls = new Set();
 
   return ANGLE_SPECS.map((spec, index) => {
