@@ -129,8 +129,8 @@ export default async function handler(req, res) {
     const canonicalName = sanitizeString(dossier?.overview?.fullName || query, 120);
     const slug = slugifyVehicle(canonicalName);
 
-    const gallery = await fetchVehicleGallery(canonicalName);
-    const heroImage = gallery.find((img) => img.available)?.url || null;
+    const gallery = [];
+    const heroImage = null;
 
     const fullPayload = {
       slug,
