@@ -129,7 +129,7 @@ export default async function handler(req, res) {
       return res.status(err.status).json({ error: err.message });
     }
     return res.status(500).json({
-      error: 'Unable to run vehicle comparison right now.',
-    });
+  error: err?.message || 'Unable to retrieve vehicle dossier right now.',
+});
   }
 }
