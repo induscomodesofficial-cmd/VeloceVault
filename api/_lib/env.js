@@ -17,7 +17,7 @@ export function getGeminiConfig() {
   }
 
   // Easy-to-configure currently supported Gemini model identifier
-  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+  const model = process.env.GEMINI_MODEL?.trim() || 'gemini-3.5-flash-lite';
 
   return { apiKey, model };
 }
