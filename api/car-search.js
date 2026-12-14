@@ -178,8 +178,8 @@ export default async function handler(req, res) {
     if (err instanceof ConfigError) {
       return res.status(err.status).json({ error: err.message });
     }
-    return res.status(500).json({
-      error: 'Unable to retrieve vehicle dossier right now. Please verify server configuration and try again.',
+   return res.status(500).json({
+  error: err?.message || 'Unable to retrieve vehicle dossier right now.',
     });
   }
 }
